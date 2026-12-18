@@ -1,6 +1,11 @@
 # durable-agent-example
 
-Companion code for _Building a durable and event-driven agent_. This local demo uses SQLite, a scripted model and simulated email. No API keys required.
+Companion code for _Building a durable and event-driven agent_. The local demo uses SQLite, a scripted model and simulated email by default. No API key required.
+
+> [!WARNING]
+> **This is a basic example for learning. It isn't production-ready.** It assumes a single worker and exposes an unauthenticated local API.
+>
+> Adapt the [inbox, events and outbox schemas](src/store.ts) to your use case. For example, this demo uses the incoming event ID as the run ID and allows one reply per run. If a run can produce multiple replies, each outbox item will need its own ID.
 
 ## Setup
 
