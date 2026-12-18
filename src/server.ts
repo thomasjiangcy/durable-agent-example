@@ -5,10 +5,17 @@ import { appendFile, readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runAgent, type Context } from "./agent.ts";
 import { openStore } from "./store.ts";
+import { openAIModel } from "./openai.ts";
 
 mkdirSync("data", { recursive: true });
-const store = openStore("data/agent.sqlite");
+const live = process.argv.includes("--openai");
+if (live && !process.env.OPENAI_API_KEY?.trim()) {
+  console.error("Set OPENAI_API_KEY in your shell or .env first.");
+  process.exit(1);
+}
+const store = openStore(live ? "data/openai.sqlite" : "data/agent.sqlite");
 const ctx: Context = {
+  generate: live ? openAIModel() : undefined,
   mailer: {
     async send(body) {
       await appendFile("data/sent.jsonl", JSON.stringify({ body }) + "\n");
@@ -26,6 +33,8 @@ function nonempty(value: unknown): value is string {
 
 const app = new Hono();
 app.post("/events", async (c) => {
+  if (!c.req.header("content-type")?.startsWith("application/json"))
+    return c.text("Expected JSON", 415);
   const data = await c.req.json<Record<string, unknown>>().catch(() => null);
   const { id, sessionId, prompt } = data ?? {};
   if (!nonempty(id) || !nonempty(sessionId) || !nonempty(prompt)) {
@@ -53,5 +62,11 @@ async function work() {
 
 serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 3000 }, () => {
   console.log("Listening at http://127.0.0.1:3000");
-  void work();
+  void work().catch((error) => {
+    console.error(
+      "Worker stopped. Restart to resume.",
+      error instanceof Error ? error.message : "Unexpected error",
+    );
+    process.exit(1);
+  });
 });

@@ -1,6 +1,7 @@
 import type { Event, Store } from "./store.ts";
 
 export type Context = {
+  generate?: (messages: Event[]) => Promise<ModelResponse>;
   mailer: { send: (body: string) => Promise<string> };
   workspace: { readFile: () => Promise<string> };
 };
@@ -16,8 +17,9 @@ const tools = {
   },
 };
 
+export type ModelResponse = Extract<Event, { type: "ToolRequested" | "RunCompleted" }>;
 // A deterministic stand-in for an LLM. One tool call at a time.
-function generate(messages: Event[]): Extract<Event, { type: "ToolRequested" | "RunCompleted" }> {
+function scripted(messages: Event[]): ModelResponse {
   const last = messages.at(-1);
   if (last?.type === "RunStarted") {
     return {
@@ -49,7 +51,7 @@ export async function runAgent(ctx: Context, id: string, store: Store) {
       messages.push(result);
       continue;
     }
-    const response = generate(messages);
+    const response = ctx.generate ? await ctx.generate(messages) : scripted(messages);
     if (response.type === "RunCompleted") {
       store.finish(id, response.response);
       return;

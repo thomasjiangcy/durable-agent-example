@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 export type Input = { id: string; sessionId: string; prompt: string };
 export type Event =
   | { type: "RunStarted"; prompt: string }
-  | { type: "ToolRequested"; name: "sendEmail" | "readFile"; args: string }
+  | { type: "ToolRequested"; callId?: string; name: "sendEmail" | "readFile"; args: string }
   | { type: "ToolResult"; content: string }
   | { type: "RunCompleted"; response: string };
 
